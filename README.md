@@ -1,4 +1,4 @@
-# Scrawlee for Godot
+# Scrawlee SDK for Godot
 
 Cloud data and rooms for Godot 4 games published on [Scrawlee](https://www.scrawlee.com): values saved and shared through Scrawlee, and people connected at the same time. No server to run, no keys.
 
@@ -7,7 +7,7 @@ It works in **web exports**: the addon loads the [`scrawlee` package](https://gi
 ## Install
 
 1. Copy `addons/scrawlee` into your project's `addons/` folder.
-2. Project, Project Settings, Plugins: enable **Scrawlee**. This adds the `Scrawlee` autoload.
+2. Project, Project Settings, Plugins: enable **Scrawlee SDK**. This adds the `Scrawlee` autoload.
 3. Put a `scrawlee.yml` at the root of your project (`res://scrawlee.yml`), declaring your data and rooms: see [the package's documentation](https://github.com/Scrawlee/SDK#declare-your-data-scrawleeyml). The addon copies it next to the exported page.
 4. Project, Export, Web: turn **Thread Support** off. Scrawlee's player has no cross-origin isolation, so threaded web exports do not start there.
 
