@@ -1,0 +1,7 @@
+# Normalize line endings for all files that Git considers text files.
+* text=auto eol=lf
+
+# Only the addon goes into the Asset Library download.
+/**        export-ignore
+/addons    !export-ignore
+/addons/** !export-ignore
