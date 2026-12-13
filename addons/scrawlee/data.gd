@@ -1,15 +1,15 @@
 class_name ScrawleeData
 extends RefCounted
-## A value of scrawlee.yml ([code]Scrawlee.data("name")[/code]). Its scope
+## A value of scrawlee.yml ([code]Scrawlee.cloud.data("name")[/code]). Its scope
 ## decides whose it is: `shared` (one for everyone), `own` (each person's,
 ## only them) or `public` (each person's, everyone may read it). A `map` is
 ## read and written by key, with the [code]_entry[/code] methods.
 
 var name := ""
-var _cloud: Node
+var _cloud: RefCounted
 
 
-func _init(cloud: Node, n: String) -> void:
+func _init(cloud: RefCounted, n: String) -> void:
 	_cloud = cloud
 	name = n
 

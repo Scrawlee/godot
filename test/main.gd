@@ -15,10 +15,10 @@ func _ready() -> void:
 	if OS.has_feature("web"):
 		_role = str(JavaScriptBridge.eval("new URLSearchParams(location.search).get('role') || 'a'"))
 		Scrawlee.configure({"sdk": "/sdk/v1.js"})
-	var r := await Scrawlee.start()
+	var r := await Scrawlee.cloud.ready()
 	_log("start", r.ok, r.value.get("mode") if r.ok else r.error)
 	if not OS.has_feature("web"):
-		r = await Scrawlee.data("counter").add(1)
+		r = await Scrawlee.cloud.data("counter").add(1)
 		_log("unavailable", not r.ok and r.error.code == "unavailable", r.error)
 		get_tree().quit()
 		return
@@ -30,7 +30,7 @@ func _ready() -> void:
 
 
 func _role_b() -> void:
-	var r := await Scrawlee.join_room("match", "friends-42")
+	var r := await Scrawlee.cloud.join_room("match", "friends-42")
 	_log("b_join", r.ok, r.error if not r.ok else r.value.members.size())
 	var room: ScrawleeRoom = r.value
 	var got: Array = await room.message
@@ -40,18 +40,18 @@ func _role_b() -> void:
 
 func _role_a() -> void:
 	var seen := []
-	var counter := Scrawlee.data("counter")
+	var counter := Scrawlee.cloud.data("counter")
 	var w := counter.watch(func(v, _c): seen.append(v))
 	var r := await counter.add(1)
 	_log("add", r.ok and r.value == 1 and typeof(r.value) == TYPE_INT, r.error if not r.ok else r.value)
-	_log("access", Scrawlee.me.get("access") == "write", Scrawlee.me.get("access"))
+	_log("access", Scrawlee.cloud.me.get("access") == "write", Scrawlee.cloud.me.get("access"))
 	r = await counter.add(2)
 	_log("step_max", not r.ok and r.error.code == "rule" and r.error.details.get("rule") == "step_max", r.error)
 	await get_tree().create_timer(0.3).timeout
 	_log("watch", seen.has(1), seen)
 	w.stop()
 
-	var grid := Scrawlee.data("grid")
+	var grid := Scrawlee.cloud.data("grid")
 	r = await grid.set_entry("1,2", "x")
 	_log("set_entry", r.ok and r.value == "x", r.error)
 	r = await grid.set_entry("1,2", "q")
@@ -63,21 +63,21 @@ func _role_a() -> void:
 	r = await grid.delete_entry("1,2")
 	_log("delete_entry", r.ok, r.error)
 
-	r = await Scrawlee.data("profile").set_value({"level": 3, "items": ["a", "b"]})
+	r = await Scrawlee.cloud.data("profile").set_value({"level": 3, "items": ["a", "b"]})
 	_log("set_object", r.ok and r.value.level == 3 and typeof(r.value.level) == TYPE_INT and r.value.items == ["a", "b"], r.value)
-	r = await Scrawlee.data("profile").get_value()
+	r = await Scrawlee.cloud.data("profile").get_value()
 	_log("get_object", r.ok and r.value.items.size() == 2, r.value)
 
-	r = await Scrawlee.data("score").set_value(50.5)
+	r = await Scrawlee.cloud.data("score").set_value(50.5)
 	_log("set_number", r.ok and is_equal_approx(r.value, 50.5), r.value)
-	r = await Scrawlee.data("score").ranking(10)
+	r = await Scrawlee.cloud.data("score").ranking(10)
 	_log("ranking", r.ok and r.value.entries.size() == 1 and r.value.me.rank == 1, r.value)
-	r = await Scrawlee.data("score").set_value(10)
+	r = await Scrawlee.cloud.data("score").set_value(10)
 	_log("increase", not r.ok and r.error.details.get("rule") == "increase", r.error)
-	r = await Scrawlee.data("nope").get_value()
+	r = await Scrawlee.cloud.data("nope").get_value()
 	_log("unknown", not r.ok and r.error.code == "unknown_variable", r.error)
 
-	r = await Scrawlee.join_room("match", "friends-42")
+	r = await Scrawlee.cloud.join_room("match", "friends-42")
 	_log("a_join", r.ok, r.error)
 	var room: ScrawleeRoom = r.value
 	_log("room_fields", room.code == "friends-42" and room.max_members == 4 and room.state.get("phase") == 0, [room.code, room.max_members, room.state])

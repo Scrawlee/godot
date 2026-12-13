@@ -2,11 +2,11 @@ class_name ScrawleeWatch
 extends RefCounted
 ## A value being followed ([method ScrawleeData.watch]): [method stop] ends it.
 
-var _cloud: Node
+var _cloud: RefCounted
 var _w := 0
 
 
-func _init(cloud: Node, w: int) -> void:
+func _init(cloud: RefCounted, w: int) -> void:
 	_cloud = cloud
 	_w = w
 

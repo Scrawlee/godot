@@ -1,6 +1,6 @@
 class_name ScrawleeRoom
 extends RefCounted
-## People connected to the Scrawl at the same time ([method Scrawlee.join_room]):
+## People connected to the Scrawl at the same time ([method ScrawleeCloud.join_room]):
 ## members, typed messages and a shared state, relayed by Scrawlee.
 
 signal member_joined(member: Dictionary)
@@ -26,12 +26,12 @@ var me: Dictionary = {}
 ## The room's state as last received (read only: write with [method set_state]).
 var state: Dictionary = {}
 
-var _cloud: Node
+var _cloud: RefCounted
 var _r := 0
 var _left := false
 
 
-func _init(cloud: Node, snapshot: Dictionary) -> void:
+func _init(cloud: RefCounted, snapshot: Dictionary) -> void:
 	_cloud = cloud
 	_load(snapshot)
 

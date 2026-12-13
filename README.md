@@ -1,34 +1,34 @@
 # Scrawlee SDK for Godot
 
-Cloud data and rooms for Godot 4 games published on [Scrawlee](https://www.scrawlee.com): values saved and shared through Scrawlee, and people connected at the same time. No server to run, no keys.
+Talk to [Scrawlee](https://www.scrawlee.com) from a Godot 4 game published there. It is the [Scrawlee SDK](https://github.com/Scrawlee/SDK) for Godot: each part of the SDK is its own object under the `Scrawlee` autoload. Today: **cloud data** (`Scrawlee.cloud`), values saved and shared through Scrawlee, and rooms, people connected at the same time. More will come next to it.
 
-It works in **web exports**: the addon loads the [`scrawlee` package](https://github.com/Scrawlee/SDK) in the exported page and talks to it, so everything the package documents applies (the same `scrawlee.yml`, rules, errors and modes).
+It works in **web exports**: the addon loads the SDK's `scrawlee` package in the exported page and talks to it, so everything the package documents applies (for cloud data: the same `scrawlee.yml`, rules, errors and modes).
 
 ## Install
 
 1. Copy `addons/scrawlee` into your project's `addons/` folder.
 2. Project, Project Settings, Plugins: enable **Scrawlee SDK**. This adds the `Scrawlee` autoload.
-3. Put a `scrawlee.yml` at the root of your project (`res://scrawlee.yml`), declaring your data and rooms: see [the package's documentation](https://github.com/Scrawlee/SDK#declare-your-data-scrawleeyml). The addon copies it next to the exported page.
+3. For cloud data: put a `scrawlee.yml` at the root of your project (`res://scrawlee.yml`), declaring your data and rooms: see [the package's documentation](https://github.com/Scrawlee/SDK#declare-your-data-scrawleeyml). The addon copies it next to the exported page.
 4. Project, Export, Web: turn **Thread Support** off. Scrawlee's player has no cross-origin isolation, so threaded web exports do not start there.
 
 Godot 4.3 or newer.
 
 ## Try it
 
-Use **Run in Browser** (the remote debug button with the Web preset): Godot serves the export on `localhost`, where the package runs its local mode. Data stays in that browser, each tab is another person (open two to try a room), the rules of your `scrawlee.yml` apply, and a small panel stands in for Scrawlee's consent panel.
+Use **Run in Browser** (the remote debug button with the Web preset): Godot serves the export on `localhost`, where cloud data runs in its local mode. Data stays in that browser, each tab is another person (open two to try a room), the rules of your `scrawlee.yml` apply, and a small panel stands in for Scrawlee's consent panel.
 
-In the editor or a desktop build nothing connects: `Scrawlee.start()` gives the mode `unavailable` and every other call fails with the code `unavailable`.
+In the editor or a desktop build nothing connects: `Scrawlee.cloud.ready()` gives the mode `unavailable` and every other call fails with the code `unavailable`.
 
-## Use
+## Cloud data
 
 Every call is a coroutine that gives a `ScrawleeResult`: `ok`, `value`, and `error` (a `ScrawleeError` with a stable `code`) when refused.
 
 ```gdscript
 func _ready() -> void:
-	var me: Dictionary = (await Scrawlee.start()).value
+	var me: Dictionary = (await Scrawlee.cloud.ready()).value
 	# {mode, inside, signedIn, user: {id, name} or null, access, config}
 
-	var best := Scrawlee.data("best")
+	var best := Scrawlee.cloud.data("best")
 	var r := await best.set_value(1200)
 	if not r.ok and r.error.code == "rule":
 		print("not a new best")
@@ -36,19 +36,20 @@ func _ready() -> void:
 	var watch := best.watch(func(value, _change): $Label.text = str(value))
 	# watch.stop() to stop following it
 
-	await Scrawlee.data("visits").add(1)
-	await Scrawlee.data("grid").set_entry("3,4", "x")
+	await Scrawlee.cloud.data("visits").add(1)
+	await Scrawlee.cloud.data("grid").set_entry("3,4", "x")
 	var top := await best.ranking(10)   # {entries: [{rank, user, value}], me}
 ```
 
-The first write opens Scrawlee's consent panel. To open it at a moment you choose, call `await Scrawlee.ask()`.
+The first write opens Scrawlee's consent panel. To open it at a moment you choose, call `await Scrawlee.cloud.ask()`.
 
-### Values
+### Names
 
 | Package (JavaScript) | Godot |
 |---|---|
-| `cloud.ready()` | `Scrawlee.start()` |
-| `cloud.ask()` | `Scrawlee.ask()` |
+| `cloud.ready()` | `Scrawlee.cloud.ready()` |
+| `cloud.ask()` | `Scrawlee.cloud.ask()` |
+| `cloud.data(name)` | `Scrawlee.cloud.data(name)` |
 | `data.get()`, `data.get({key, user})` | `get_value()`, `get_value(key, user)` |
 | `data.set(v)`, `data.set(key, v)` | `set_value(v)`, `set_entry(key, v)` |
 | `data.add(n)`, `data.add(key, n)` | `add(n)`, `add_entry(key, n)` |
@@ -56,15 +57,15 @@ The first write opens Scrawlee's consent panel. To open it at a moment you choos
 | `data.entries({after, limit, user})` | `entries(after, limit, user)` |
 | `data.ranking({limit})` | `ranking(limit)` |
 | `data.watch(cb, {key, user})` | `watch(cb, key, user)` (gives a `ScrawleeWatch`) |
-| `cloud.on('status' \| 'access' \| 'erased' \| 'error')` | signals `status_changed`, `access_changed`, `erased`, `cloud_error` |
-| `cloud.resetLocalData()` | `Scrawlee.reset_local_data()` |
+| `cloud.on('status' \| 'access' \| 'erased' \| 'error')` | signals of `Scrawlee.cloud`: `status_changed`, `access_changed`, `erased`, `error` |
+| `cloud.resetLocalData()` | `Scrawlee.cloud.reset_local_data()` |
 
 Values are numbers, `bool`, `String`, `Dictionary` and `Array`. Whole numbers come back as `int`.
 
 ### Rooms
 
 ```gdscript
-var room: ScrawleeRoom = (await Scrawlee.join_room("match")).value
+var room: ScrawleeRoom = (await Scrawlee.cloud.join_room("match")).value
 # or join_room("match", "friends-42"): the room this code names
 
 room.member_joined.connect(func(member): print(member.name, " joined"))
@@ -84,11 +85,11 @@ room.leave()
 
 `error.code` is one of `not_signed_in`, `no_access`, `read_only`, `rule` (`error.details.rule` says which), `invalid`, `rate_limited` (`error.retry_after` in seconds), `quota`, `busy`, `full`, `banned`, `unknown_variable`, `unknown_room`, `unknown_message`, `room_full`, `not_found`, `offline`, `timeout`, `unavailable`.
 
-### Options
+## Options
 
-`Scrawlee.configure({...})`, before any other call: `mode` (`"local"` forces the local mode), `config` (the `scrawlee.yml` text to use in the local mode), `timeout`, `site`, `scrawl`, `sdk` (where to load the package from).
+`Scrawlee.configure({...})`, before any other call: `mode` (`"local"` forces the cloud's local mode), `config` (the `scrawlee.yml` text to use in that mode), `timeout`, `site`, `scrawl`, `sdk` (where to load the package from).
 
-## Rules
+## Terms
 
 Read Scrawlee's terms: a Scrawl must not let people send each other hurtful, hateful or sexual content, harassment or contact details (a free chat is the example of what is not allowed), and may require signing in only if it cannot work without it.
 
