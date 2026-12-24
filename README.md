@@ -1,6 +1,6 @@
 # Scrawlee SDK for Godot
 
-Talk to [Scrawlee](https://www.scrawlee.com) from a Godot 4 game published there. It is the [Scrawlee SDK](https://github.com/Scrawlee/SDK) for Godot: each part of the SDK is its own object under the `Scrawlee` autoload. Today: **cloud data** (`Scrawlee.cloud`), values saved and shared through Scrawlee, and rooms, people connected at the same time. More will come next to it.
+Talk to [Scrawlee](https://www.scrawlee.com) from a Godot 4 game published there. It is the [Scrawlee SDK](https://github.com/Scrawlee/SDK) for Godot: each part of the SDK is its own object under the `Scrawlee` autoload. Today: **`Scrawlee.cloud`**, values saved and shared through Scrawlee, and rooms, people connected at the same time; and **`Scrawlee.page`**, the page around your game, changed while it runs. More will come next to them.
 
 It works in **web exports**: the addon loads the SDK's `scrawlee` package in the exported page and talks to it, so everything the package documents applies (for cloud data: the same `scrawlee.yml`, rules, errors and modes).
 
@@ -18,6 +18,41 @@ Godot 4.3 or newer.
 Use **Run in Browser** (the remote debug button with the Web preset): Godot serves the export on `localhost`, where cloud data runs in its local mode. Data stays in that browser, each tab is another person (open two to try a room), the rules of your `scrawlee.yml` apply, and a small panel stands in for Scrawlee's consent panel.
 
 In the editor or a desktop build nothing connects: `Scrawlee.cloud.ready()` gives the mode `unavailable` and every other call fails with the code `unavailable`.
+
+## The page around your game
+
+Colors, layout, your own blocks and buttons, and what shows full screen. No file to write and no sign-in; Scrawlee draws it from your descriptions.
+
+```gdscript
+func _ready() -> void:
+	Scrawlee.page.theme({"background": Color("17324a"), "accent": Color("ff6547")})
+	Scrawlee.page.layout({"view": "wide", "description": "folded"})
+	Scrawlee.page.block("scores", {
+		"title": "Best scores",
+		"content": {"type": "list", "numbered": true, "items": [{"label": "Kenji", "value": 48}]},
+	})
+	Scrawlee.page.buttons([{"id": "levels", "label": "Choose a level", "icon": "flag"}])
+	Scrawlee.page.hud({   # the bar shown full screen; false: none
+		"left": [{"type": "text", "text": "Level 3", "style": "badge"}, {"type": "meter", "value": 2, "max": 3, "icon": "heart"}],
+		"right": [{"type": "button", "id": "pause", "label": "Pause", "icon": "pause"}],
+		"like": true,
+	})
+	Scrawlee.page.pressed.connect(func(id): print(id, " pressed"))
+	Scrawlee.page.changed.connect(func(state): print(state.fullscreen))
+
+func _on_play_pressed() -> void:
+	await Scrawlee.page.fullscreen()   # from a click or a key press
+```
+
+The dictionaries take the keys of [the package's documentation](https://github.com/Scrawlee/SDK#the-page-around-your-scrawl), with an `id` instead of `onPress`. Images are URLs: a file you put next to the exported page, or a `data:` URL. It shows on the game's Scrawlee page only: elsewhere, only full screen works.
+
+| Package (JavaScript) | Godot |
+|---|---|
+| `page.theme()`, `layout()`, `block()`, `buttons()`, `hud()`, `title()`, `reset()` | the same on `Scrawlee.page` |
+| `page.fullscreen({hud})`, `page.exitFullscreen()` | `fullscreen(show_hud)`, `exit_fullscreen()` |
+| `page.share({text})`, `page.openComments()` | `share(text)`, `open_comments()` |
+| `page.suggestLike()`, `page.toast(text)` | `suggest_like()`, `toast(text)` |
+| `page.state`, `page.on('change' \| 'press')` | `state`, signals `changed` and `pressed` |
 
 ## Cloud data
 

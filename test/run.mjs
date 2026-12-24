@@ -39,7 +39,7 @@ run(['--editor', '--quit']); // imports the project and registers the classes
 
 // Outside a browser: nothing connects.
 const native = run([]).split('\n').filter((l) => l.startsWith('SCRAWLEE_TEST'));
-assert.deepEqual(native.map((l) => l.split(' ').slice(1, 3).join(' ')), ['start ok', 'unavailable ok']);
+assert.deepEqual(native.map((l) => l.split(' ').slice(1, 3).join(' ')), ['start ok', 'unavailable ok', 'page_unavailable ok']);
 
 // The web export, with scrawlee.yml copied next to the page by the addon.
 const build = join(dir, 'build');
@@ -48,9 +48,36 @@ run(['--export-release', 'Web', join(build, 'index.html')]);
 assert.ok(existsSync(join(build, 'scrawlee.yml')), 'the export plugin copies scrawlee.yml');
 
 const types = { html: 'text/html', js: 'text/javascript', wasm: 'application/wasm', png: 'image/png', yml: 'text/yaml' };
+// A stand-in for the Scrawl page: it answers the `page` part and keeps what it got.
+const scrawlPage = `<!doctype html><body><script>
+const state = { inside: true, fullscreen: false, hud: 'scrawlee', device: 'desktop' };
+window.got = {};
+const frame = document.createElement('iframe');
+const post = (m) => frame.contentWindow.postMessage({ ...m, scrawlee: 'page' }, location.origin);
+addEventListener('message', (e) => {
+	const d = e.data;
+	if (e.source !== frame.contentWindow || d?.scrawlee !== 'page') return;
+	if (d.t === 'hello') return post({ t: 'hello', state });
+	if (d.t === 'set') {
+		Object.assign(got, d);
+		if ('title' in d) {
+			post({ t: 'press', id: 'levels' });
+			post({ t: 'press', id: 'me' });
+			post({ t: 'state', state: { ...state, fullscreen: true, hud: 'none' } });
+		}
+		return;
+	}
+	if (d.t === 'share') return post({ t: 'error', id: d.id, error: { code: 'not_allowed', message: 'click first' } });
+	got[d.t] = d;
+	post({ t: 'ok', id: d.id });
+});
+frame.src = '/?role=page';
+document.body.append(frame);
+</script></body>`;
 const server = createServer((req, res) => {
 	let p = new URL(req.url, 'http://x').pathname;
 	if (p === '/') p = '/index.html';
+	if (p === '/scrawl') return res.writeHead(200, { 'content-type': 'text/html' }).end(scrawlPage);
 	try {
 		const body = p.startsWith('/sdk/') ? sdk[p.slice(5)] : readFileSync(join(build, p.slice(1)));
 		if (!body) throw new Error('not found');
@@ -64,10 +91,10 @@ const url = `http://localhost:${server.address().port}/`;
 
 const browser = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });
 const ctx = await browser.newContext();
-const lines = { a: [], b: [] };
+const lines = { a: [], b: [], page: [] };
 const pages = {};
 const errors = [];
-for (const role of ['a', 'b']) {
+for (const role of ['a', 'b', 'page']) {
 	const p = await ctx.newPage();
 	pages[role] = p;
 	p.on('console', (m) => {
@@ -80,7 +107,7 @@ const until = async (p, cond, what) => {
 		if (cond()) return;
 		await p.waitForTimeout(100);
 	}
-	throw new Error(`timed out waiting for ${what}:\n${[...lines.a, ...lines.b].join('\n')}`);
+	throw new Error(`timed out waiting for ${what}:\n${[...lines.a, ...lines.b, ...lines.page].join('\n')}`);
 };
 // The local stand-in for the consent panel, answered when it shows.
 const consent = async (p) => {
@@ -97,7 +124,17 @@ await pages.b.goto(`${url}?role=b`);
 await consent(pages.b);
 await until(pages.a, () => has('a', ' done ') && has('b', ' done '), 'both tabs to finish');
 
-const all = [...lines.a, ...lines.b];
+await pages.page.goto(`${url}scrawl`);
+await until(pages.page, () => has('page', ' done '), 'the page part');
+const got = await pages.page.evaluate(() => JSON.parse(JSON.stringify(got)));
+assert.deepEqual(got.theme, { background: '#17324a', accent: '#ff6347' });
+assert.deepEqual(got.layout, { view: 'wide' });
+assert.equal(got.blocks[0].content[0].items[0].value, 37);
+assert.equal(got.buttons[0].id, 'levels');
+assert.equal(got.hud, false);
+assert.equal(got.fullscreen.hud, false);
+
+const all = [...lines.a, ...lines.b, ...lines.page];
 const failed = all.filter((l) => l.includes(' FAIL'));
 assert.deepEqual(failed, [], failed.join('\n'));
 assert.deepEqual(errors, []);

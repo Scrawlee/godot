@@ -1,5 +1,6 @@
 # The scene test/run.mjs exports and runs in two tabs ("a" and "b"),
-# against the local mode of the built package. Each check prints
+# against the local mode of the built package, and in a page that stands in
+# for the Scrawl's ("page"). Each check prints
 # "SCRAWLEE_TEST <name> ok|FAIL <details>".
 
 extends Node
@@ -14,12 +15,22 @@ func _log(name: String, ok: bool, extra: Variant = "") -> void:
 func _ready() -> void:
 	if OS.has_feature("web"):
 		_role = str(JavaScriptBridge.eval("new URLSearchParams(location.search).get('role') || 'a'"))
-		Scrawlee.configure({"sdk": "/sdk/v1.js"})
+		var options := {"sdk": "/sdk/v1.js"}
+		if _role == "page":
+			options["site"] = str(JavaScriptBridge.eval("location.origin"))
+		Scrawlee.configure(options)
+	if _role == "page":
+		await _role_page()
+		_log("done", true)
+		return
 	var r := await Scrawlee.cloud.ready()
 	_log("start", r.ok, r.value.get("mode") if r.ok else r.error)
 	if not OS.has_feature("web"):
 		r = await Scrawlee.cloud.data("counter").add(1)
 		_log("unavailable", not r.ok and r.error.code == "unavailable", r.error)
+		Scrawlee.page.theme({"background": Color.RED})
+		r = await Scrawlee.page.toast("x")
+		_log("page_unavailable", not r.ok and r.error.code == "unavailable", r.error)
 		get_tree().quit()
 		return
 	if _role == "b":
@@ -36,6 +47,28 @@ func _role_b() -> void:
 	var got: Array = await room.message
 	_log("b_message", got[0] == "update" and got[1].a == 1 and typeof(got[1].a) == TYPE_INT and got[1].b == 2.5 and got[2].has("id"), got)
 	room.send("update", {"a": 7, "b": 0.5})
+
+
+# In a stand-in for the Scrawl page (test/run.mjs), which answers and presses.
+func _role_page() -> void:
+	var page := Scrawlee.page
+	var presses := []
+	page.pressed.connect(func(id): presses.append(id))
+	var r := await page.ready()
+	_log("page_ready", r.ok and r.value.inside == true and page.state.device == "desktop", r.value)
+	page.theme({"background": Color("17324a"), "accent": "tomato"})
+	page.layout({"view": "wide"})
+	page.block("scores", {"title": "Scores", "content": [{"type": "list", "items": [{"id": "me", "label": "Lucas", "value": 37}]}]})
+	page.buttons([{"id": "levels", "label": "Levels"}])
+	page.hud(false)
+	page.title("Your turn")
+	var s: Dictionary = await page.changed
+	_log("page_changed", s.fullscreen == true and s.hud == "none", s)
+	_log("page_pressed", presses == ["levels", "me"], presses)
+	r = await page.fullscreen(false)
+	_log("page_fullscreen", r.ok, r.error)
+	r = await page.share("hello")
+	_log("page_refused", not r.ok and r.error.code == "not_allowed", r.error)
 
 
 func _role_a() -> void:

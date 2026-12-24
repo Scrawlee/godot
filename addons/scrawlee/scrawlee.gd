@@ -1,16 +1,20 @@
 extends Node
 ## The `Scrawlee` autoload: what a Scrawl uses to talk to Scrawlee, through
 ## the `scrawlee` package of the page the web export runs in. Each part is
-## its own object, as in the package: [member cloud] today, others next to it.
+## its own object, as in the package: [member cloud] and [member page].
 ##
 ## Outside a web export (the editor, a desktop build) nothing connects.
 
 const BridgeJs := preload("res://addons/scrawlee/bridge_js.gd")
 const CloudScript := preload("res://addons/scrawlee/cloud.gd")
+const PageScript := preload("res://addons/scrawlee/page.gd")
 
 ## Cloud data and rooms: values saved and shared through Scrawlee, and people
 ## connected at the same time.
 var cloud: ScrawleeCloud = CloudScript.new(self)
+## The Scrawl's page on Scrawlee: its colors, layout, blocks, buttons and
+## full screen, changed by the game while it runs.
+var page: ScrawleePage = PageScript.new(self)
 
 var _engine: JavaScriptObject
 var _callback: JavaScriptObject
@@ -113,6 +117,8 @@ func _on_js(args: Array) -> void:
 		c.done.emit(c.result)
 	elif ev.begins_with("cloud."):
 		cloud._event(ev.substr(6), m)
+	elif ev.begins_with("page."):
+		page._event(ev.substr(5), m)
 
 
 ## JSON gives every number as a float: whole numbers come back as ints, so
